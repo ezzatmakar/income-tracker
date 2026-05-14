@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import {
-  PROJECT_TYPES,
   STATUSES,
-  DEFAULT_PERCENTAGE_BY_TYPE,
   type Project,
-  type ProjectType,
+  type ProjectTypeDef,
   type Status,
 } from "../../shared/types";
 
 type FormState = {
   name: string;
-  project_type: ProjectType;
+  project_type: string;
   incentive_percentage: number;
   retainer_amount: number;
   currency: string;
@@ -20,17 +19,19 @@ type FormState = {
   notes: string | null;
 };
 
-const empty: FormState = {
-  name: "",
-  project_type: "eCommerce WP",
-  incentive_percentage: DEFAULT_PERCENTAGE_BY_TYPE["eCommerce WP"],
-  retainer_amount: 0,
-  currency: "GBP",
-  start_date: new Date().toISOString().slice(0, 10),
-  end_date: null,
-  status: "Active",
-  notes: null,
-};
+function emptyForm(defaultType: ProjectTypeDef | null): FormState {
+  return {
+    name: "",
+    project_type: defaultType?.name ?? "",
+    incentive_percentage: defaultType?.default_percentage ?? 0.15,
+    retainer_amount: 0,
+    currency: "GBP",
+    start_date: new Date().toISOString().slice(0, 10),
+    end_date: null,
+    status: "Active",
+    notes: null,
+  };
+}
 
 export function ProjectDrawer({
   open,
@@ -45,8 +46,14 @@ export function ProjectDrawer({
   onSave: (p: Partial<Project>) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
 }) {
-  const [form, setForm] = useState<FormState>(empty);
+  const [types, setTypes] = useState<ProjectTypeDef[]>([]);
+  const [form, setForm] = useState<FormState>(emptyForm(null));
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    api.listProjectTypes().then(setTypes);
+  }, [open]);
 
   useEffect(() => {
     if (project) {
@@ -62,20 +69,21 @@ export function ProjectDrawer({
         notes: project.notes,
       });
     } else {
-      setForm(empty);
+      setForm(emptyForm(types[0] ?? null));
     }
-  }, [project, open]);
+  }, [project, open, types]);
 
   if (!open) return null;
 
   const update = <K extends keyof FormState>(k: K, v: FormState[K]) =>
     setForm((s) => ({ ...s, [k]: v }));
 
-  const handleTypeChange = (t: ProjectType) => {
+  const handleTypeChange = (typeName: string) => {
+    const def = types.find((t) => t.name === typeName);
     setForm((s) => ({
       ...s,
-      project_type: t,
-      incentive_percentage: DEFAULT_PERCENTAGE_BY_TYPE[t],
+      project_type: typeName,
+      incentive_percentage: def?.default_percentage ?? s.incentive_percentage,
     }));
   };
 
@@ -119,9 +127,14 @@ export function ProjectDrawer({
             <select
               className="input"
               value={form.project_type}
-              onChange={(e) => handleTypeChange(e.target.value as ProjectType)}
+              onChange={(e) => handleTypeChange(e.target.value)}
             >
-              {PROJECT_TYPES.map((t) => <option key={t}>{t}</option>)}
+              {types.length === 0 && <option value="">No types yet — add one in Settings</option>}
+              {types.map((t) => (
+                <option key={t.id} value={t.name}>
+                  {t.name} ({Math.round(t.default_percentage * 100)}%)
+                </option>
+              ))}
             </select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
@@ -208,7 +221,7 @@ export function ProjectDrawer({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !form.project_type}
               className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save"}

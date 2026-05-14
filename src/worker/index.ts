@@ -8,6 +8,8 @@ import { summaryRoutes } from "./routes/summary";
 import { forecastRoutes } from "./routes/forecast";
 import { exportRoutes } from "./routes/export";
 import { locksRoutes } from "./routes/locks";
+import { projectTypesRoutes } from "./routes/project-types";
+import { freelanceRoutes } from "./routes/freelance";
 
 export type Env = {
   DB: D1Database;
@@ -34,6 +36,8 @@ app.route("/api/summary", summaryRoutes);
 app.route("/api/forecast", forecastRoutes);
 app.route("/api/export", exportRoutes);
 app.route("/api/locks", locksRoutes);
+app.route("/api/project-types", projectTypesRoutes);
+app.route("/api/freelance", freelanceRoutes);
 
 // Static SPA fallback.
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));

@@ -68,6 +68,15 @@ export function MonthlyGrid({
             <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtGBP(summary.totals.incentive)}</td>
           </tr>
           <tr>
+            <td className="sticky left-0 z-10 bg-slate-50 px-3 py-2 font-medium">Freelance</td>
+            {summary.months.map((m) => (
+              <td key={m.month} className={"px-2 py-2 text-right tabular-nums " + (m.freelance === 0 ? "text-slate-300" : "text-slate-500")}>
+                {m.freelance ? fmtGBP(m.freelance) : "—"}
+              </td>
+            ))}
+            <td className="px-3 py-2 text-right tabular-nums text-slate-500">{fmtGBP(summary.totals.freelance)}</td>
+          </tr>
+          <tr>
             <td
               className={"sticky left-0 z-10 bg-slate-50 px-3 py-2 font-medium " + (onEditCostsClick ? "cursor-pointer hover:text-slate-900" : "")}
               onClick={onEditCostsClick}

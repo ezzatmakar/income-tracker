@@ -1,11 +1,8 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../index";
 import {
-  PROJECT_TYPES,
   STATUSES,
-  DEFAULT_PERCENTAGE_BY_TYPE,
   type Project,
-  type ProjectType,
   type Status,
 } from "../../shared/types";
 
@@ -27,10 +24,18 @@ projectsRoutes.post("/", async (c) => {
   const err = validate(body, true);
   if (err) return c.json({ error: err }, 400);
 
+  // If no percentage given, look up the user's default for this type.
+  let percentage = body.incentive_percentage;
+  if (percentage == null) {
+    const def = await c.env.DB.prepare(
+      `SELECT default_percentage FROM project_types WHERE user_id = ? AND name = ?`,
+    )
+      .bind(user.id, body.project_type!)
+      .first<{ default_percentage: number }>();
+    percentage = def?.default_percentage ?? 0;
+  }
+
   const id = crypto.randomUUID();
-  const percentage =
-    body.incentive_percentage ??
-    DEFAULT_PERCENTAGE_BY_TYPE[body.project_type as ProjectType];
 
   await c.env.DB.prepare(
     `INSERT INTO projects
@@ -123,8 +128,6 @@ function validate(body: Partial<Project>, create: boolean): string | null {
     if (!body.start_date) return "start_date required";
     if (!body.status) return "status required";
   }
-  if (body.project_type && !PROJECT_TYPES.includes(body.project_type as ProjectType))
-    return "invalid project_type";
   if (body.status && !STATUSES.includes(body.status as Status))
     return "invalid status";
   if (

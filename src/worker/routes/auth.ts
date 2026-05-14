@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Env } from "../index";
+import { DEFAULT_TYPE_SEED } from "../../shared/types";
 import {
   hashPassword,
   verifyPassword,
@@ -44,6 +45,17 @@ authRoutes.post("/signup", async (c) => {
   )
     .bind(id, email.toLowerCase(), hash, display_name ?? null)
     .run();
+
+  // Seed default project types for the new user.
+  const seedStmt = c.env.DB.prepare(
+    `INSERT INTO project_types (id, user_id, name, default_percentage, sort_order)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  await c.env.DB.batch(
+    DEFAULT_TYPE_SEED.map((t, i) =>
+      seedStmt.bind(crypto.randomUUID(), id, t.name, t.default_percentage, i + 1),
+    ),
+  );
 
   const token = randomToken();
   await c.env.DB.prepare(

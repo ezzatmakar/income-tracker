@@ -11,15 +11,20 @@ exportRoutes.get("/", async (c) => {
   const year = Number(c.req.query("year"));
   if (!year) return c.json({ error: "year required" }, 400);
 
-  const [projectsRes, entriesRes, costsRes] = await Promise.all([
+  const [projectsRes, entriesRes, costsRes, freelanceRes] = await Promise.all([
     c.env.DB.prepare(`SELECT * FROM projects WHERE user_id = ?`).bind(user.id).all<Project>(),
     c.env.DB.prepare(`SELECT * FROM monthly_entries WHERE user_id = ? AND year = ?`).bind(user.id, year).all<MonthlyEntry>(),
     c.env.DB.prepare(`SELECT * FROM fixed_costs WHERE user_id = ? AND year = ?`).bind(user.id, year).all<FixedCost>(),
+    c.env.DB.prepare(`SELECT month, amount FROM freelance_entries WHERE user_id = ? AND year = ?`).bind(user.id, year).all<{ month: number; amount: number }>(),
   ]);
 
   const projects = (projectsRes.results ?? []).filter((p) => p.status !== "Pending");
   const entries = entriesRes.results ?? [];
   const costs = costsRes.results ?? [];
+  const freelance = freelanceRes.results ?? [];
+
+  const freelanceByMonth = Array(12).fill(0);
+  for (const f of freelance) freelanceByMonth[f.month - 1] += f.amount;
 
   const entryByKey = new Map<string, MonthlyEntry>();
   for (const e of entries) entryByKey.set(`${e.project_id}|${e.month}`, e);
@@ -69,9 +74,10 @@ exportRoutes.get("/", async (c) => {
 
   const salaries = Array.from({ length: 12 }, (_, i) => costByMonth.get(i + 1)?.basic_salary ?? 40000);
   const bounces = Array.from({ length: 12 }, (_, i) => costByMonth.get(i + 1)?.sales_bounce ?? 0);
+  rows.push(["Freelance","","",""].concat(freelanceByMonth.map((v) => v.toFixed(2))).concat([freelanceByMonth.reduce((a,b)=>a+b,0).toFixed(2)]));
   rows.push(["Basic Salary","","",""].concat(salaries.map((v) => v.toFixed(2))).concat([salaries.reduce((a,b)=>a+b,0).toFixed(2)]));
   rows.push(["Sales Bounce","","",""].concat(bounces.map((v) => v.toFixed(2))).concat([bounces.reduce((a,b)=>a+b,0).toFixed(2)]));
-  const grand = monthTotals.map((v, i) => v + salaries[i] + bounces[i]);
+  const grand = monthTotals.map((v, i) => v + freelanceByMonth[i] + salaries[i] + bounces[i]);
   rows.push(["Grand Total","","",""].concat(grand.map((v) => v.toFixed(2))).concat([grand.reduce((a,b)=>a+b,0).toFixed(2)]));
 
   const csv = rows.map((r) => r.map(csvEscape).join(",")).join("\n");

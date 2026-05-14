@@ -5,6 +5,8 @@ const TITLES: Record<NavKey, { title: string; subtitle: string }> = {
   dashboard: { title: "Dashboard", subtitle: "Monthly incentive grid, totals, and trends" },
   projects:  { title: "Projects",  subtitle: "Manage your retainers and incentive percentages" },
   forecast:  { title: "Forecast",  subtitle: "Projected annual income across active projects" },
+  freelance: { title: "Freelance", subtitle: "One-off gigs and ad-hoc income" },
+  settings:  { title: "Settings",  subtitle: "Project types and account preferences" },
 };
 
 export function Topbar({
@@ -14,6 +16,7 @@ export function Topbar({
   onExport,
   onNewProject,
   onOpenMobileNav,
+  primaryAction,
 }: {
   active: NavKey;
   year: number;
@@ -21,6 +24,7 @@ export function Topbar({
   onExport: () => void;
   onNewProject: () => void;
   onOpenMobileNav: () => void;
+  primaryAction?: { label: string; onClick: () => void };
 }) {
   const t = TITLES[active];
   return (
@@ -50,10 +54,10 @@ export function Topbar({
             Export CSV
           </button>
           <button
-            onClick={onNewProject}
+            onClick={primaryAction?.onClick ?? onNewProject}
             className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
           >
-            + New Project
+            {primaryAction?.label ?? "+ New Project"}
           </button>
         </div>
       </div>

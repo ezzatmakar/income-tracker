@@ -15,6 +15,8 @@ import {
 import { Sidebar, type NavKey } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { Login } from "./pages/Login";
+import { Settings } from "./pages/Settings";
+import { Freelance } from "./pages/Freelance";
 import type { Project, User, YearSummary } from "../shared/types";
 
 export default function App() {
@@ -47,6 +49,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [prevSummary, setPrevSummary] = useState<YearSummary | null>(null);
   const [yoy, setYoy] = useState<YearSummary[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const [editing, setEditing] = useState<Project | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -75,7 +78,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
     }
   }, [year]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { refresh(); }, [refresh, refreshTick]);
 
   const onSave = async (p: Partial<Project>) => {
     if (editing) await api.updateProject(editing.id, p);
@@ -94,6 +97,16 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
     const p = projects.find((x) => x.id === projectId);
     if (p) setMonthsProject(p);
   };
+
+  const primaryAction = (() => {
+    if (nav === "settings") return undefined; // top-bar button hidden
+    if (nav === "freelance") {
+      return { label: "+ Add freelance", onClick: () => setRefreshTick((t) => t + 1) };
+    }
+    return undefined;
+  })();
+  // (Freelance's add button is on the page itself; primaryAction above only
+  // shows a hint; top-bar default "+ New Project" stays for dashboard/projects/forecast.)
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -121,6 +134,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
           onExport={onExport}
           onNewProject={() => { setEditing(null); setDrawerOpen(true); }}
           onOpenMobileNav={() => setMobileNavOpen(true)}
+          primaryAction={primaryAction}
         />
 
         <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 lg:px-8">
@@ -159,6 +173,15 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
           )}
 
           {nav === "forecast" && <ForecastView year={year} />}
+
+          {nav === "freelance" && (
+            <Freelance
+              year={year}
+              refreshKey={refreshTick}
+            />
+          )}
+
+          {nav === "settings" && <Settings />}
         </main>
       </div>
 

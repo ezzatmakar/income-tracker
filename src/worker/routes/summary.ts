@@ -4,6 +4,7 @@ import type {
   Project,
   MonthlyEntry,
   FixedCost,
+  FreelanceEntry,
   YearSummary,
 } from "../../shared/types";
 import { isYearLocked } from "./locks";
@@ -15,7 +16,7 @@ summaryRoutes.get("/", async (c) => {
   const year = Number(c.req.query("year"));
   if (!year) return c.json({ error: "year required" }, 400);
 
-  const [projectsRes, entriesRes, costsRes] = await Promise.all([
+  const [projectsRes, entriesRes, costsRes, freelanceRes] = await Promise.all([
     c.env.DB.prepare(`SELECT * FROM projects WHERE user_id = ?`)
       .bind(user.id)
       .all<Project>(),
@@ -27,11 +28,20 @@ summaryRoutes.get("/", async (c) => {
     c.env.DB.prepare(`SELECT * FROM fixed_costs WHERE user_id = ? AND year = ?`)
       .bind(user.id, year)
       .all<FixedCost>(),
+    c.env.DB.prepare(
+      `SELECT month, amount FROM freelance_entries WHERE user_id = ? AND year = ?`,
+    )
+      .bind(user.id, year)
+      .all<{ month: number; amount: number }>(),
   ]);
 
   const projects = projectsRes.results ?? [];
   const entries = entriesRes.results ?? [];
   const costs = costsRes.results ?? [];
+  const freelance = freelanceRes.results ?? [];
+
+  const freelanceByMonth = Array(12).fill(0);
+  for (const f of freelance) freelanceByMonth[f.month - 1] += f.amount;
 
   const entryByKey = new Map<string, MonthlyEntry>();
   for (const e of entries) entryByKey.set(`${e.project_id}|${e.month}`, e);
@@ -81,23 +91,26 @@ summaryRoutes.get("/", async (c) => {
     const basic = fc?.basic_salary ?? 40000;
     const bounce = fc?.sales_bounce ?? 0;
     const incentive = monthIncentive[i];
+    const freelanceAmt = freelanceByMonth[i];
     return {
       month: i + 1,
       total_incentive: incentive,
+      freelance: freelanceAmt,
       basic_salary: basic,
       sales_bounce: bounce,
-      grand_total: incentive + basic + bounce,
+      grand_total: incentive + freelanceAmt + basic + bounce,
     };
   });
 
   const totals = months.reduce(
     (acc, m) => ({
       incentive: acc.incentive + m.total_incentive,
+      freelance: acc.freelance + m.freelance,
       basic_salary: acc.basic_salary + m.basic_salary,
       sales_bounce: acc.sales_bounce + m.sales_bounce,
       grand_total: acc.grand_total + m.grand_total,
     }),
-    { incentive: 0, basic_salary: 0, sales_bounce: 0, grand_total: 0 },
+    { incentive: 0, freelance: 0, basic_salary: 0, sales_bounce: 0, grand_total: 0 },
   );
 
   const summary: YearSummary = {

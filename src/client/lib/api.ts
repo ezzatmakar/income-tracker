@@ -5,6 +5,8 @@ import type {
   FixedCost,
   MonthlyEntry,
   User,
+  ProjectTypeDef,
+  FreelanceEntry,
 } from "../../shared/types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -66,6 +68,34 @@ export const api = {
   entries: (year: number) => req<MonthlyEntry[]>(`/api/entries?year=${year}`),
   upsertEntry: (e: MonthlyEntry) =>
     req<{ ok: true }>("/api/entries", { method: "PUT", body: JSON.stringify(e) }),
+
+  // Project types
+  listProjectTypes: () => req<ProjectTypeDef[]>("/api/project-types"),
+  createProjectType: (t: Partial<ProjectTypeDef>) =>
+    req<ProjectTypeDef>("/api/project-types", {
+      method: "POST",
+      body: JSON.stringify(t),
+    }),
+  updateProjectType: (id: string, t: Partial<ProjectTypeDef>) =>
+    req<ProjectTypeDef>(`/api/project-types/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(t),
+    }),
+  deleteProjectType: (id: string) =>
+    req<{ ok: true }>(`/api/project-types/${id}`, { method: "DELETE" }),
+
+  // Freelance entries
+  listFreelance: (year: number) =>
+    req<FreelanceEntry[]>(`/api/freelance?year=${year}`),
+  createFreelance: (f: Partial<FreelanceEntry>) =>
+    req<FreelanceEntry>("/api/freelance", { method: "POST", body: JSON.stringify(f) }),
+  updateFreelance: (id: string, f: Partial<FreelanceEntry>) =>
+    req<FreelanceEntry>(`/api/freelance/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(f),
+    }),
+  deleteFreelance: (id: string) =>
+    req<{ ok: true }>(`/api/freelance/${id}`, { method: "DELETE" }),
 
   // Export
   downloadCsv: async (year: number) => {

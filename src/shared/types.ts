@@ -4,25 +4,28 @@ export type User = {
   display_name: string | null;
 };
 
-export const PROJECT_TYPES = [
-  "eCommerce WP",
-  "eCommerce Titan",
-  "Corporate WP",
-  "Corporate Strapi",
-  "Custom App",
-] as const;
-export type ProjectType = (typeof PROJECT_TYPES)[number];
+// Project type is now user-defined free text; keep a string alias so the rest
+// of the codebase stays expressive without a fixed enum.
+export type ProjectType = string;
+
+export type ProjectTypeDef = {
+  id: string;
+  name: string;
+  default_percentage: number;
+  sort_order: number;
+};
+
+// Defaults seeded for every new user. Also used by the 0002 migration.
+export const DEFAULT_TYPE_SEED: { name: string; default_percentage: number }[] = [
+  { name: "eCommerce WP", default_percentage: 0.2 },
+  { name: "eCommerce Titan", default_percentage: 0.2 },
+  { name: "Corporate WP", default_percentage: 0.1 },
+  { name: "Corporate Strapi", default_percentage: 0.15 },
+  { name: "Custom App", default_percentage: 0.15 },
+];
 
 export const STATUSES = ["Active", "Pending", "Paused", "Churned"] as const;
 export type Status = (typeof STATUSES)[number];
-
-export const DEFAULT_PERCENTAGE_BY_TYPE: Record<ProjectType, number> = {
-  "eCommerce WP": 0.2,
-  "eCommerce Titan": 0.2,
-  "Corporate WP": 0.1,
-  "Corporate Strapi": 0.15,
-  "Custom App": 0.15,
-};
 
 export type Project = {
   id: string;
@@ -54,18 +57,31 @@ export type FixedCost = {
   sales_bounce: number;
 };
 
+export type FreelanceEntry = {
+  id: string;
+  year: number;
+  month: number;
+  description: string;
+  amount: number;
+  is_paid: boolean;
+  occurred_on: string | null;
+  created_at: string;
+};
+
 export type YearSummary = {
   year: number;
   locked: boolean;
   months: Array<{
     month: number;
     total_incentive: number;
+    freelance: number;
     basic_salary: number;
     sales_bounce: number;
     grand_total: number;
   }>;
   totals: {
     incentive: number;
+    freelance: number;
     basic_salary: number;
     sales_bounce: number;
     grand_total: number;
@@ -75,7 +91,7 @@ export type YearSummary = {
     name: string;
     project_type: ProjectType;
     status: Status;
-    months: number[]; // 12 values, index 0 = Jan
+    months: number[];
     total: number;
   }>;
 };
