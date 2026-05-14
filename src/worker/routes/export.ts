@@ -1,19 +1,20 @@
 import { Hono } from "hono";
-import type { Env } from "../index";
+import type { AppEnv } from "../index";
 import type { Project, MonthlyEntry, FixedCost } from "../../shared/types";
 
-export const exportRoutes = new Hono<{ Bindings: Env }>();
+export const exportRoutes = new Hono<AppEnv>();
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 exportRoutes.get("/", async (c) => {
+  const user = c.get("user");
   const year = Number(c.req.query("year"));
   if (!year) return c.json({ error: "year required" }, 400);
 
   const [projectsRes, entriesRes, costsRes] = await Promise.all([
-    c.env.DB.prepare(`SELECT * FROM projects`).all<Project>(),
-    c.env.DB.prepare(`SELECT * FROM monthly_entries WHERE year = ?`).bind(year).all<MonthlyEntry>(),
-    c.env.DB.prepare(`SELECT * FROM fixed_costs WHERE year = ?`).bind(year).all<FixedCost>(),
+    c.env.DB.prepare(`SELECT * FROM projects WHERE user_id = ?`).bind(user.id).all<Project>(),
+    c.env.DB.prepare(`SELECT * FROM monthly_entries WHERE user_id = ? AND year = ?`).bind(user.id, year).all<MonthlyEntry>(),
+    c.env.DB.prepare(`SELECT * FROM fixed_costs WHERE user_id = ? AND year = ?`).bind(user.id, year).all<FixedCost>(),
   ]);
 
   const projects = (projectsRes.results ?? []).filter((p) => p.status !== "Pending");
@@ -64,9 +65,8 @@ exportRoutes.get("/", async (c) => {
   }
 
   const totalIncentive = monthTotals.reduce((a, b) => a + b, 0);
-  rows.push(["Total Incentive","","",""," ", ...monthTotals.map((v) => v.toFixed(2)), totalIncentive.toFixed(2)].filter(Boolean) as string[]);
+  rows.push(["Total Incentive","","",""].concat(monthTotals.map((v) => v.toFixed(2))).concat([totalIncentive.toFixed(2)]));
 
-  // Salary + bounce + grand total rows
   const salaries = Array.from({ length: 12 }, (_, i) => costByMonth.get(i + 1)?.basic_salary ?? 40000);
   const bounces = Array.from({ length: 12 }, (_, i) => costByMonth.get(i + 1)?.sales_bounce ?? 0);
   rows.push(["Basic Salary","","",""].concat(salaries.map((v) => v.toFixed(2))).concat([salaries.reduce((a,b)=>a+b,0).toFixed(2)]));

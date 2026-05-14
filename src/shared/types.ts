@@ -1,3 +1,9 @@
+export type User = {
+  id: string;
+  email: string;
+  display_name: string | null;
+};
+
 export const PROJECT_TYPES = [
   "eCommerce WP",
   "eCommerce Titan",

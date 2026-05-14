@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { requireAccess } from "./access";
+import { requireSession, type SessionUser } from "./auth";
+import { authRoutes } from "./routes/auth";
 import { projectsRoutes } from "./routes/projects";
 import { entriesRoutes } from "./routes/entries";
 import { fixedCostsRoutes } from "./routes/fixed-costs";
@@ -11,12 +12,20 @@ import { locksRoutes } from "./routes/locks";
 export type Env = {
   DB: D1Database;
   ASSETS: Fetcher;
-  OWNER_EMAIL: string;
 };
 
-const app = new Hono<{ Bindings: Env; Variables: { email: string } }>();
+export type AppEnv = {
+  Bindings: Env;
+  Variables: { user: SessionUser };
+};
 
-app.use("/api/*", requireAccess);
+const app = new Hono<AppEnv>();
+
+// Public auth endpoints (signup/login/logout/me).
+app.route("/api/auth", authRoutes);
+
+// Everything else under /api requires a valid session cookie.
+app.use("/api/*", requireSession);
 
 app.route("/api/projects", projectsRoutes);
 app.route("/api/entries", entriesRoutes);
@@ -26,9 +35,7 @@ app.route("/api/forecast", forecastRoutes);
 app.route("/api/export", exportRoutes);
 app.route("/api/locks", locksRoutes);
 
-app.get("/api/me", (c) => c.json({ email: c.get("email") }));
-
-// Fallback: serve static SPA assets for non-/api requests.
+// Static SPA fallback.
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
 export default app;

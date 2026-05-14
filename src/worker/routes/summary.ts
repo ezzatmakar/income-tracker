@@ -1,32 +1,31 @@
 import { Hono } from "hono";
-import type { Env } from "../index";
-import type { Project, MonthlyEntry, FixedCost, YearSummary } from "../../shared/types";
+import type { AppEnv } from "../index";
+import type {
+  Project,
+  MonthlyEntry,
+  FixedCost,
+  YearSummary,
+} from "../../shared/types";
 import { isYearLocked } from "./locks";
 
-export const summaryRoutes = new Hono<{ Bindings: Env }>();
+export const summaryRoutes = new Hono<AppEnv>();
 
-/**
- * Computes the per-month grid + totals for a given year by combining:
- *   - projects (with retainer, percentage, start/end dates, status)
- *   - monthly_entries (per-month overrides + billed flag)
- *   - fixed_costs (basic salary, sales bounce)
- *
- * Incentive for (project, year, month) =
- *   (entry.retainer_override ?? project.retainer_amount) * project.incentive_percentage
- *   — but only for months between project.start_date and project.end_date,
- *     and only if status is not 'Pending' (Pending = forecast only).
- */
 summaryRoutes.get("/", async (c) => {
+  const user = c.get("user");
   const year = Number(c.req.query("year"));
   if (!year) return c.json({ error: "year required" }, 400);
 
   const [projectsRes, entriesRes, costsRes] = await Promise.all([
-    c.env.DB.prepare(`SELECT * FROM projects`).all<Project>(),
-    c.env.DB.prepare(`SELECT * FROM monthly_entries WHERE year = ?`)
-      .bind(year)
+    c.env.DB.prepare(`SELECT * FROM projects WHERE user_id = ?`)
+      .bind(user.id)
+      .all<Project>(),
+    c.env.DB.prepare(
+      `SELECT * FROM monthly_entries WHERE user_id = ? AND year = ?`,
+    )
+      .bind(user.id, year)
       .all<MonthlyEntry>(),
-    c.env.DB.prepare(`SELECT * FROM fixed_costs WHERE year = ?`)
-      .bind(year)
+    c.env.DB.prepare(`SELECT * FROM fixed_costs WHERE user_id = ? AND year = ?`)
+      .bind(user.id, year)
       .all<FixedCost>(),
   ]);
 
@@ -103,7 +102,7 @@ summaryRoutes.get("/", async (c) => {
 
   const summary: YearSummary = {
     year,
-    locked: await isYearLocked(c.env.DB, year),
+    locked: await isYearLocked(c.env.DB, user.id, year),
     months,
     totals,
     per_project: perProject.sort((a, b) => b.total - a.total),

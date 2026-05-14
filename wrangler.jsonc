@@ -18,10 +18,5 @@
       "database_id": "PASTE_DATABASE_ID_AFTER_CREATE",
       "migrations_dir": "migrations"
     }
-  ],
-  "vars": {
-    // The email allowed to access the dashboard via Cloudflare Access.
-    // Used as a defense-in-depth check on top of the Access JWT.
-    "OWNER_EMAIL": "ezzat.malak@mitchdesigns.com"
-  }
+  ]
 }

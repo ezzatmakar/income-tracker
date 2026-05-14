@@ -1,20 +1,19 @@
 import { Hono } from "hono";
-import type { Env } from "../index";
+import type { AppEnv } from "../index";
 import type { Project, ForecastRow } from "../../shared/types";
 
-export const forecastRoutes = new Hono<{ Bindings: Env }>();
+export const forecastRoutes = new Hono<AppEnv>();
 
-/**
- * For each Active (and optionally Pending) project, compute annualized income
- * for the requested year:
- *   active_months = months within [start_date, end_date] that fall in `year`
- *   income        = retainer * percentage * active_months
- */
 forecastRoutes.get("/", async (c) => {
+  const user = c.get("user");
   const year = Number(c.req.query("year") ?? new Date().getUTCFullYear());
   const includePending = c.req.query("include_pending") === "1";
 
-  const { results } = await c.env.DB.prepare(`SELECT * FROM projects`).all<Project>();
+  const { results } = await c.env.DB.prepare(
+    `SELECT * FROM projects WHERE user_id = ?`,
+  )
+    .bind(user.id)
+    .all<Project>();
   const projects = results ?? [];
 
   const rows: ForecastRow[] = [];

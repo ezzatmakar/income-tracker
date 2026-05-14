@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import type { Env } from "../index";
+import type { AppEnv } from "../index";
 import {
   PROJECT_TYPES,
   STATUSES,
@@ -9,16 +9,20 @@ import {
   type Status,
 } from "../../shared/types";
 
-export const projectsRoutes = new Hono<{ Bindings: Env }>();
+export const projectsRoutes = new Hono<AppEnv>();
 
 projectsRoutes.get("/", async (c) => {
+  const user = c.get("user");
   const { results } = await c.env.DB.prepare(
-    `SELECT * FROM projects ORDER BY status = 'Churned', name`,
-  ).all<Project>();
+    `SELECT * FROM projects WHERE user_id = ? ORDER BY status = 'Churned', name`,
+  )
+    .bind(user.id)
+    .all<Project>();
   return c.json(results);
 });
 
 projectsRoutes.post("/", async (c) => {
+  const user = c.get("user");
   const body = await c.req.json<Partial<Project>>();
   const err = validate(body, true);
   if (err) return c.json({ error: err }, 400);
@@ -30,12 +34,13 @@ projectsRoutes.post("/", async (c) => {
 
   await c.env.DB.prepare(
     `INSERT INTO projects
-      (id, name, project_type, incentive_percentage, retainer_amount,
+      (id, user_id, name, project_type, incentive_percentage, retainer_amount,
        currency, start_date, end_date, status, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
+      user.id,
       body.name!.trim(),
       body.project_type!,
       percentage,
@@ -48,13 +53,16 @@ projectsRoutes.post("/", async (c) => {
     )
     .run();
 
-  const project = await c.env.DB.prepare(`SELECT * FROM projects WHERE id = ?`)
-    .bind(id)
+  const project = await c.env.DB.prepare(
+    `SELECT * FROM projects WHERE id = ? AND user_id = ?`,
+  )
+    .bind(id, user.id)
     .first<Project>();
   return c.json(project, 201);
 });
 
 projectsRoutes.patch("/:id", async (c) => {
+  const user = c.get("user");
   const id = c.req.param("id");
   const body = await c.req.json<Partial<Project>>();
   const err = validate(body, false);
@@ -81,24 +89,29 @@ projectsRoutes.patch("/:id", async (c) => {
   }
   if (fields.length === 0) return c.json({ error: "no fields" }, 400);
   fields.push(`updated_at = datetime('now')`);
-  values.push(id);
+  values.push(id, user.id);
 
   await c.env.DB.prepare(
-    `UPDATE projects SET ${fields.join(", ")} WHERE id = ?`,
+    `UPDATE projects SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`,
   )
     .bind(...values)
     .run();
 
-  const project = await c.env.DB.prepare(`SELECT * FROM projects WHERE id = ?`)
-    .bind(id)
+  const project = await c.env.DB.prepare(
+    `SELECT * FROM projects WHERE id = ? AND user_id = ?`,
+  )
+    .bind(id, user.id)
     .first<Project>();
   if (!project) return c.json({ error: "not found" }, 404);
   return c.json(project);
 });
 
 projectsRoutes.delete("/:id", async (c) => {
+  const user = c.get("user");
   const id = c.req.param("id");
-  await c.env.DB.prepare(`DELETE FROM projects WHERE id = ?`).bind(id).run();
+  await c.env.DB.prepare(`DELETE FROM projects WHERE id = ? AND user_id = ?`)
+    .bind(id, user.id)
+    .run();
   return c.json({ ok: true });
 });
 
