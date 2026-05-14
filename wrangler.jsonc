@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "income-tracker",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "income-tracker",
+      // Run `npm run d1:create` and paste the returned database_id here.
+      "database_id": "PASTE_DATABASE_ID_AFTER_CREATE",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // The email allowed to access the dashboard via Cloudflare Access.
+    // Used as a defense-in-depth check on top of the Access JWT.
+    "OWNER_EMAIL": "ezzat.malak@mitchdesigns.com"
+  }
+}
