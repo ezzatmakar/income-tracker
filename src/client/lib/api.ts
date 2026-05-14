@@ -3,6 +3,7 @@ import type {
   YearSummary,
   ForecastRow,
   FixedCost,
+  MonthlyEntry,
 } from "../../shared/types";
 
 const DEV_EMAIL = import.meta.env.DEV ? "ezzat.malak@mitchdesigns.com" : null;
@@ -40,4 +41,22 @@ export const api = {
   fixedCosts: (year: number) => req<FixedCost[]>(`/api/fixed-costs?year=${year}`),
   upsertFixedCost: (fc: FixedCost) =>
     req<{ ok: true }>("/api/fixed-costs", { method: "PUT", body: JSON.stringify(fc) }),
+
+  entries: (year: number) => req<MonthlyEntry[]>(`/api/entries?year=${year}`),
+  upsertEntry: (e: MonthlyEntry) =>
+    req<{ ok: true }>("/api/entries", { method: "PUT", body: JSON.stringify(e) }),
+
+  downloadCsv: async (year: number) => {
+    const res = await fetch(`/api/export?year=${year}`, {
+      headers: DEV_EMAIL ? { "X-Dev-Email": DEV_EMAIL } : {},
+    });
+    if (!res.ok) throw new Error(`${res.status}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `incentive-${year}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
 };

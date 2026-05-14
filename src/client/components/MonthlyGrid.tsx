@@ -8,7 +8,15 @@ const STATUS_DOT: Record<Status, string> = {
   Churned: "bg-rose-500",
 };
 
-export function MonthlyGrid({ summary }: { summary: YearSummary }) {
+export function MonthlyGrid({
+  summary,
+  onProjectClick,
+  onEditCostsClick,
+}: {
+  summary: YearSummary;
+  onProjectClick?: (projectId: string) => void;
+  onEditCostsClick?: () => void;
+}) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
       <table className="min-w-full text-sm">
@@ -30,7 +38,11 @@ export function MonthlyGrid({ summary }: { summary: YearSummary }) {
             </tr>
           )}
           {summary.per_project.map((p) => (
-            <tr key={p.project_id} className="hover:bg-slate-50/60">
+            <tr
+              key={p.project_id}
+              onClick={() => onProjectClick?.(p.project_id)}
+              className={"hover:bg-slate-50/60 " + (onProjectClick ? "cursor-pointer" : "")}
+            >
               <td className="sticky left-0 z-10 bg-white px-3 py-2">
                 <div className="flex items-center gap-2">
                   <span className={"inline-block h-2 w-2 rounded-full " + STATUS_DOT[p.status]} />
@@ -56,7 +68,12 @@ export function MonthlyGrid({ summary }: { summary: YearSummary }) {
             <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtGBP(summary.totals.incentive)}</td>
           </tr>
           <tr>
-            <td className="sticky left-0 z-10 bg-slate-50 px-3 py-2 font-medium">Basic Salary</td>
+            <td
+              className={"sticky left-0 z-10 bg-slate-50 px-3 py-2 font-medium " + (onEditCostsClick ? "cursor-pointer hover:text-slate-900" : "")}
+              onClick={onEditCostsClick}
+            >
+              Basic Salary {onEditCostsClick && <span className="ml-1 text-xs text-slate-400">(edit)</span>}
+            </td>
             {summary.months.map((m) => (
               <td key={m.month} className="px-2 py-2 text-right tabular-nums text-slate-500">{fmtGBP(m.basic_salary)}</td>
             ))}
